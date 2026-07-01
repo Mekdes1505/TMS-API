@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using TmsApi.Models;
+using TmsApi.Entities; 
 
 namespace TmsApi.Services
 {

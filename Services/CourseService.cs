@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using TmsApi.Models;
+using TmsApi.Entities;   // <-- add this line
 
 namespace TmsApi.Services
 {
@@ -15,8 +15,8 @@ namespace TmsApi.Services
             {
                 Code = code,
                 Title = title,
-                Capacity = capacity,
-                EnrolledCount = 0
+                Capacity = capacity
+                // remove EnrolledCount if your new Course entity doesn’t have it
             });
         }
     }

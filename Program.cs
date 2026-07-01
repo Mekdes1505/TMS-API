@@ -1,58 +1,89 @@
-using Microsoft.AspNetCore.Authentication;
-using Scalar.AspNetCore;
-using TmsApi.Middleware;
-using TmsApi.Services;
+using Microsoft.EntityFrameworkCore;
+using TmsApi.Data;
+using TmsApi.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 🔹 Register services
-builder.Services.AddControllers();
-builder.Services.AddProblemDetails();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+    });
 
-// Swagger + Scalar UI
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddDbContext<TmsDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("TmsDatabase"))
+           .LogTo(Console.WriteLine, LogLevel.Information) 
+           .EnableSensitiveDataLogging());                
 
-// Business services
-builder.Services.AddSingleton<ICourseService, CourseService>();
-builder.Services.AddSingleton<IEnrollmentService, EnrollmentService>();
-
-//builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
-//builder.Services.AddScoped<ICourseService, CourseService>();
-
-// 🔹 Authentication & Authorization
-builder.Services
-    .AddAuthentication("Training")
-    .AddScheme<AuthenticationSchemeOptions, TrainingAuthHandler>("Training", null);
-
-builder.Services.AddAuthorization();
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// 🔹 Development vs Production setup
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-    app.MapScalarApiReference(); // Scalar UI
-}
-else
-{
-    app.UseExceptionHandler();
-}
-
-// 🔹 Middleware pipeline
-app.UseHttpsRedirection();
-app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization();
-
 app.MapControllers();
 
-// 🔹 Test endpoint for error handling
-app.MapGet("/api/error", () =>
+if (app.Environment.IsDevelopment())
 {
-    throw new InvalidOperationException("Simulated failure");
-});
+    app.MapOpenApi();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "TMS API v1"));
+    
+    app.MapGet("/scalar", async context =>
+    {
+        context.Response.ContentType = "text/html";
+        await context.Response.WriteAsync(@"
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>TMS API Documentation</title>
+                <meta charset='utf-8' />
+                <meta name='viewport' content='width=device-width, initial-scale=1' />
+            </head>
+            <body>
+                <script id='api-reference' data-url='/openapi/v1.json'></script>
+                <script src='https://cdn.jsdelivr.net/npm/@scalar/api-reference'></script>
+            </body>
+            </html>
+        ");
+    });
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<TmsDbContext>();
+    context.Database.Migrate(); 
+
+    if (!context.Students.Any())
+    {
+        var students = new List<Student>
+        {
+            new() { RegistrationNumber = "TMS-2026-0001", Name = "Alice Smith", GPA = 3.8m, IsActive = true },
+            new() { RegistrationNumber = "TMS-2026-0002", Name = "Bob Jones", GPA = 2.9m, IsActive = true },
+            new() { RegistrationNumber = "TMS-2026-0003", Name = "Charlie Brown", GPA = 3.4m, IsActive = false },
+            new() { RegistrationNumber = "TMS-2026-0004", Name = "Diana Prince", GPA = 3.9m, IsActive = true },
+            new() { RegistrationNumber = "TMS-2026-0005", Name = "Evan Wright", GPA = 2.5m, IsActive = true }
+        };
+        context.Students.AddRange(students);
+        context.SaveChanges(); 
+
+        var courses = new List<Course>
+        {
+            new() { Code = "CS-101", Title = "Introduction to Computer Science", Capacity = 30 },
+            new() { Code = "CS-201", Title = "Data Structures and Algorithms", Capacity = 25 },
+            new() { Code = "MAT-101", Title = "Calculus I", Capacity = 40 }
+        };
+        context.Courses.AddRange(courses);
+        context.SaveChanges(); 
+
+        var enrollments = new List<Enrollment>
+        {
+            new() { StudentId = students[0].Id, CourseId = courses[0].Id, Grade = 4.0m },
+            new() { StudentId = students[0].Id, CourseId = courses[1].Id, Grade = 3.6m },
+            new() { StudentId = students[1].Id, CourseId = courses[0].Id, Grade = 2.8m },
+            new() { StudentId = students[3].Id, CourseId = courses[1].Id, Grade = 3.9m }
+        };
+        context.Enrollments.AddRange(enrollments);
+        context.SaveChanges();
+    }
+}
 
 app.Run();

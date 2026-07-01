@@ -1,29 +1,24 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using TmsApi.Models;
 
 namespace TmsApi.Services
 {
     public class EnrollmentService : IEnrollmentService
     {
-        private readonly List<Enrollment> _enrollments = new();
+        // Track enrollments simply as a list of text descriptions
+        private readonly List<string> _enrollments = new();
 
-        public Task<IEnumerable<Enrollment>> GetAllAsync()
+        public Task<IEnumerable<string>> GetAllAsync()
         {
-            return Task.FromResult<IEnumerable<Enrollment>>(_enrollments);
+            return Task.FromResult<IEnumerable<string>>(_enrollments);
         }
 
         public Task AddEnrollmentAsync(string studentName, string courseName)
         {
-            var student = new Student { Id = _enrollments.Count + 1, Name = studentName };
-            var course = new Course { Code = $"C{_enrollments.Count + 1}", Title = courseName, Capacity = 30 };
-
-            _enrollments.Add(new Enrollment
-            {
-                Id = _enrollments.Count + 1,
-                Student = student,
-                Course = course
-            });
+            // Just save the text directly into the list
+            string logEntry = $"Student: {studentName} successfully registered for Course: {courseName}";
+            _enrollments.Add(logEntry);
 
             return Task.CompletedTask;
         }

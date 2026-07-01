@@ -1,31 +1,45 @@
 using Microsoft.AspNetCore.Mvc;
-using TmsApi.Services;
+using Microsoft.EntityFrameworkCore;
+using TmsApi.Data;
+using TmsApi.Entities;
 
-namespace TmsApi.Controllers
+namespace TmsApi.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class EnrollmentsController(TmsDbContext context) : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class EnrollmentController : ControllerBase
+    // GET: api/enrollments
+    // Fetches all enrollments, bringing along the Student and Course details
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<Enrollment>>> GetEnrollments()
     {
-        private readonly IEnrollmentService _service;
+        return await context.Enrollments
+            .Include(e => e.Student)
+            .Include(e => e.Course)
+            .ToListAsync();
+    }
 
-        public EnrollmentController(IEnrollmentService service)
+    // POST: api/enrollments
+    [HttpPost]
+    public async Task<ActionResult<Enrollment>> EnrollStudent(Enrollment enrollment)
+    {
+        // 1. Verify the Student and Course exist in the system first
+        var studentExists = await context.Students.AnyAsync(s => s.Id == enrollment.StudentId);
+        var courseExists = await context.Courses.AnyAsync(c => c.Id == enrollment.CourseId);
+
+        if (!studentExists || !courseExists)
         {
-            _service = service;
+            return BadRequest("Invalid StudentId or CourseId. Both records must exist.");
         }
 
-        [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var enrollments = await _service.GetAllAsync();
-            return Ok(enrollments);
-        }
+        // 2. Clear default navigation properties if provided to prevent accidental nesting inserts
+        enrollment.Student = null!;
+        enrollment.Course = null!;
 
-        [HttpPost]
-        public async Task<IActionResult> Add(string studentName, string courseName)
-        {
-            await _service.AddEnrollmentAsync(studentName, courseName);
-            return Ok("Enrollment added successfully.");
-        }
+        context.Enrollments.Add(enrollment);
+        await context.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetEnrollments), new { id = enrollment.Id }, enrollment);
     }
 }

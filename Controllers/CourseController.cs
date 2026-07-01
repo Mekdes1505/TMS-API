@@ -1,30 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
-using TmsApi.Services;
+using Microsoft.EntityFrameworkCore;
+using TmsApi.Data;
+using TmsApi.Entities;
 
-namespace TmsApi.Controllers
+namespace TmsApi.Controllers;
+
+[ApiController]
+[Route("api/courses")]
+public class CoursesController(TmsDbContext context) : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class CourseController : ControllerBase
+    [HttpGet]
+    public async Task<IActionResult> GetAll()
     {
-        private readonly ICourseService _service;
+        var courses = await context.Courses.ToListAsync();
+        return Ok(courses);
+    }
 
-        public CourseController(ICourseService service)
-        {
-            _service = service;
-        }
-
-        [HttpGet]
-        public IActionResult GetAll()
-        {
-            return Ok(_service.GetAllCourses());
-        }
-
-        [HttpPost]
-        public IActionResult Add(string code, string title, int capacity)
-        {
-            _service.AddCourse(code, title, capacity);
-            return Ok("Course added successfully.");
-        }
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] Course newCourse)
+    {
+        context.Courses.Add(newCourse);
+        await context.SaveChangesAsync();
+        return CreatedAtAction(nameof(GetAll), new { id = newCourse.Id }, newCourse);
     }
 }
