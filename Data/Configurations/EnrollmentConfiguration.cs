@@ -13,6 +13,7 @@ public class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollment>
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Grade)
+        .IsRequired(false)
             .HasPrecision(3, 2);
 
         builder.Property(e => e.IsArchived)
@@ -21,7 +22,7 @@ public class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollment>
         builder.HasOne(e => e.Student)
             .WithMany(s => s.Enrollments)
             .HasForeignKey(e => e.StudentId)
-            .OnDelete(DeleteBehavior.Restrict); 
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.Course)
             .WithMany(c => c.Enrollments)

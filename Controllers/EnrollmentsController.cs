@@ -1,45 +1,64 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using TmsApi.Data;
-using TmsApi.Entities;
+using Tms.Api.Dtos;
+using TmsApi.Services;
 
-namespace TmsApi.Controllers;
-
-[ApiController]
-[Route("api/[controller]")]
-public class EnrollmentsController(TmsDbContext context) : ControllerBase
+namespace Tms.Api.Controllers
 {
-    // GET: api/enrollments
-    // Fetches all enrollments, bringing along the Student and Course details
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Enrollment>>> GetEnrollments()
+    [ApiController]
+    [Route("api/courses/{courseId:int}/enrollments")]
+    [Tags("Enrollments")]
+    [Produces("application/json")]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public class EnrollmentsController : ControllerBase
     {
-        return await context.Enrollments
-            .Include(e => e.Student)
-            .Include(e => e.Course)
-            .ToListAsync();
-    }
+        private readonly IEnrollmentService _enrollmentService;
+        private readonly ICourseService _courseService;
 
-    // POST: api/enrollments
-    [HttpPost]
-    public async Task<ActionResult<Enrollment>> EnrollStudent(Enrollment enrollment)
-    {
-        // 1. Verify the Student and Course exist in the system first
-        var studentExists = await context.Students.AnyAsync(s => s.Id == enrollment.StudentId);
-        var courseExists = await context.Courses.AnyAsync(c => c.Id == enrollment.CourseId);
-
-        if (!studentExists || !courseExists)
+        public EnrollmentsController(IEnrollmentService enrollmentService, ICourseService courseService)
         {
-            return BadRequest("Invalid StudentId or CourseId. Both records must exist.");
+            _enrollmentService = enrollmentService;
+            _courseService = courseService;
         }
 
-        // 2. Clear default navigation properties if provided to prevent accidental nesting inserts
-        enrollment.Student = null!;
-        enrollment.Course = null!;
+        // GET /api/courses/{courseId}/enrollments
+        [HttpGet(Name = nameof(GetEnrollments))]
+        public async Task<IActionResult> GetEnrollments(int courseId, CancellationToken ct)
+        {
+            var course = await _courseService.GetByIdAsync(courseId, ct);
+            if (course == null) return NotFound();
 
-        context.Enrollments.Add(enrollment);
-        await context.SaveChangesAsync();
+            var enrollments = await _enrollmentService.GetByCourseAsync(courseId, ct);
+            return Ok(enrollments);
+        }
 
-        return CreatedAtAction(nameof(GetEnrollments), new { id = enrollment.Id }, enrollment);
+        // GET /api/courses/{courseId}/enrollments/{id}
+        [HttpGet("{id:int}", Name = nameof(GetEnrollment))]
+        public async Task<IActionResult> GetEnrollment(int courseId, int id, CancellationToken ct)
+        {
+            var course = await _courseService.GetByIdAsync(courseId, ct);
+            if (course == null) return NotFound();
+
+            var enrollment = await _enrollmentService.GetByIdAsync(courseId, id, ct);
+            if (enrollment == null) return NotFound();
+
+            return Ok(enrollment);
+        }
+
+        // POST /api/courses/{courseId}/enrollments
+        [HttpPost(Name = nameof(EnrollStudent))]
+        public async Task<IActionResult> EnrollStudent(int courseId, [FromBody] EnrollStudentRequestDto dto, CancellationToken ct)
+        {
+            var course = await _courseService.GetByIdAsync(courseId, ct);
+            if (course == null) return NotFound();
+
+            if (course.EnrollmentCount >= course.MaxCapacity)
+                return Conflict(new ProblemDetails { Title = "Course is full" });
+
+            var enrollment = await _enrollmentService.CreateAsync(courseId, dto.StudentId, ct);
+            if (enrollment == null)
+                return BadRequest(new ValidationProblemDetails { Title = "Invalid enrollment request" });
+
+            return CreatedAtRoute(nameof(GetEnrollment), new { courseId, id = enrollment.Id }, enrollment);
+        }
     }
 }

@@ -1,16 +1,17 @@
-namespace TmsApi.Entities;
-
-public class Enrollment
+namespace TmsApi.Entities
 {
-    public int Id { get; set; }
-    public int StudentId { get; set; }
-    public int CourseId { get; set; }
-    public decimal Grade { get; set; }
-    
-  
-    public bool IsArchived { get; set; }
+    public class Enrollment
+    {
+        public int Id { get; set; }
+        public int CourseId { get; set; }
+        public int StudentId { get; set; }
 
-  
-    public Student Student { get; set; } = null!;
-    public Course Course { get; set; } = null!;
+        public DateTime EnrolledAt { get; set; }
+        public decimal? Grade { get; set; }
+        public bool IsArchived { get; set; }
+
+      
+        public Course Course { get; set; } = null!;
+        public Student Student { get; set; } = null!;
+    }
 }

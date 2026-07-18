@@ -11,16 +11,21 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.ToTable("Students");
         builder.HasKey(s => s.Id);
 
-        builder.Property(s => s.RegistrationNumber).IsRequired().HasMaxLength(20);
-        builder.Property(s => s.Name).IsRequired().HasMaxLength(100);
-        builder.Property(s => s.GPA).HasPrecision(3, 2);
+        builder.Property(s => s.RegistrationNumber)
+               .IsRequired()
+               .HasMaxLength(20);
 
-   
-        builder.Property<DateTime>("LastUpdated");
+        builder.Property(s => s.Name)
+               .IsRequired()
+               .HasMaxLength(100);
 
-        builder.Property(s => s.Version).IsRowVersion();
+        builder.Property(s => s.GPA)
+               .HasPrecision(3, 2);
 
-   
+        builder.Property(s => s.Version)
+               .HasDefaultValue(1)
+               .IsConcurrencyToken(); 
+
         builder.HasQueryFilter(s => !s.IsDeleted);
     }
 }

@@ -61,10 +61,9 @@ namespace TmsApi.Controllers
             Console.WriteLine("\n>>> STEP 1: Running non-translatable query...");
             try
             {
-               var students = context.Students
-    .Where(s => s.GPA >= 3.5m)   // inline condition
-    .ToList();
-
+                var students = context.Students
+                    .Where(s => IsHonorRoll(s.GPA))   // EF Core cannot translate this method
+                    .ToList();
 
                 return Ok(students);
             }

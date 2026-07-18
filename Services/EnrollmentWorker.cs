@@ -1,6 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using TmsApi.Entities;
+
 
 namespace TmsApi.Services
 {
@@ -13,7 +17,7 @@ namespace TmsApi.Services
             _scopeFactory = scopeFactory;
         }
 
-        public async Task ProcessBatchAsync()
+        public async Task ProcessBatchAsync(CancellationToken ct = default)
         {
             // ✅ Create a short-lived scope
             using var scope = _scopeFactory.CreateScope();
@@ -21,8 +25,8 @@ namespace TmsApi.Services
             // ✅ Resolve the scoped service from this scope
             var svc = scope.ServiceProvider.GetRequiredService<IEnrollmentService>();
 
-            // ✅ Use the service inside the scope
-            var all = await svc.GetAllAsync();
+            // ✅ Use the service inside the scope, passing ct
+            var all = await svc.GetAllAsync(ct);
 
             // Example: log or process the batch
             Console.WriteLine($"Processed {all.Count()} enrollments");

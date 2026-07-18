@@ -1,55 +1,97 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using TmsApi.Data;
-using TmsApi.Entities;
+using Tms.Api.Dtos;
+using TmsApi.Services;
 
-namespace TmsApi.Controllers;
-
-[ApiController]
-[Route("api/students")]
-public class StudentsController(TmsDbContext context) : ControllerBase
+namespace TmsApi.Controllers
 {
-    [HttpGet]
-    public async Task<IActionResult> GetAll()
+    [ApiController]
+    [Route("api/students")]
+    [Tags("Students")]
+    [Produces("application/json")]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public class StudentsController : ControllerBase
     {
-        var students = await context.Students.ToListAsync();
-        return Ok(students);
-    }
+        private readonly IStudentService _studentService;
 
-    [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateStudent(int id, [FromBody] Student incoming)
-    {
-        var existing = await context.Students.FirstOrDefaultAsync(s => s.Id == id);
-        if (existing == null) return NotFound();
-
-        existing.Version = incoming.Version;
-        existing.Name = incoming.Name;
-        existing.GPA = incoming.GPA;
-        existing.IsActive = incoming.IsActive;
-
-        try
+        public StudentsController(IStudentService studentService)
         {
-            await context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-          
-            return Conflict(new { Message = "Concurrency Lock Block! This data was updated by another user while you were typing." });
+            _studentService = studentService;
         }
 
-        return Ok(existing);
-    }
+        // GET: api/students
+        [HttpGet]
+        [EndpointSummary("Get all students (paged, searchable, sortable)")]
+        [ProducesResponseType(typeof(PagedResponse<StudentResponseDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAll(
+            int page = 1,
+            int pageSize = 10,
+            string? search = null,
+            string? orderBy = "Name",
+            bool descending = false,
+            CancellationToken ct = default)
+        {
+            var students = await _studentService.GetAllAsync(page, pageSize, search, orderBy, descending, ct);
+            return Ok(students);
+        }
 
-    [HttpDelete("{id}/soft-delete")]
-    public async Task<IActionResult> SoftDelete(int id)
-    {
-        var student = await context.Students.FirstOrDefaultAsync(s => s.Id == id);
-        if (student == null) return NotFound();
+        // GET: api/students/{id}
+        [HttpGet("{id}")]
+        [EndpointSummary("Get student details")]
+        [ProducesResponseType(typeof(StudentDetailDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetById(int id, CancellationToken ct)
+        {
+            var student = await _studentService.GetByIdAsync(id, ct);
+            if (student == null) return NotFound();
+            return Ok(student);
+        }
 
-       
-        student.IsDeleted = true;
-        await context.SaveChangesAsync();
+        // POST: api/students
+        [HttpPost]
+        [EndpointSummary("Create a new student")]
+        [ProducesResponseType(typeof(StudentDetailDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> Create([FromBody] StudentCreateDto dto, CancellationToken ct)
+        {
+            var student = await _studentService.CreateAsync(dto, ct);
+            return CreatedAtAction(nameof(GetById), new { id = student.Id }, student);
+        }
 
-        return Ok(new { Message = $"Student {student.Name} moved to recycle bin successfully." });
+        // PUT: api/students/{id}
+        [HttpPut("{id}")]
+        [EndpointSummary("Update student details")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateStudent(int id, [FromBody] StudentUpdateDto dto, CancellationToken ct)
+        {
+            var success = await _studentService.UpdateAsync(id, dto, ct);
+            if (!success) return NotFound();
+            return NoContent();
+        }
+
+        // DELETE: api/students/{id}
+        [HttpDelete("{id}")]
+        [EndpointSummary("Delete a student permanently")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        {
+            var success = await _studentService.DeleteAsync(id, ct);
+            if (!success) return NotFound();
+            return NoContent();
+        }
+
+        // DELETE: api/students/{id}/soft-delete
+        [HttpDelete("{id}/soft-delete")]
+        [EndpointSummary("Soft delete a student")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> SoftDelete(int id, CancellationToken ct)
+        {
+            var success = await _studentService.SoftDeleteAsync(id, ct);
+            if (!success) return NotFound();
+
+            return Ok(new { Message = $"Student {id} moved to recycle bin successfully." });
+        }
     }
 }
