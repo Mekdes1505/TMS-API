@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TmsApi.Domain.Entities;
+
+
+namespace TmsApi.Infrastructure.Persistence.Configurations;
+
+public class StudentConfiguration : IEntityTypeConfiguration<Student>
+{
+    public void Configure(EntityTypeBuilder<Student> builder)
+    {
+        builder.ToTable("Students");
+        builder.HasKey(s => s.Id);
+
+        builder.Property(s => s.RegistrationNumber)
+               .IsRequired()
+               .HasMaxLength(20);
+
+        builder.Property(s => s.Name)
+               .IsRequired()
+               .HasMaxLength(100);
+
+        builder.Property(s => s.GPA)
+               .HasPrecision(3, 2);
+
+        builder.Property(s => s.Version)
+               .HasDefaultValue(1)
+               .IsConcurrencyToken(); 
+
+        builder.HasQueryFilter(s => !s.IsDeleted);
+    }
+}
