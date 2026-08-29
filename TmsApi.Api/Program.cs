@@ -192,7 +192,6 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// ✅ Routing first
 app.UseRouting();
 
 app.UseCors("TmsClient"); 
@@ -202,7 +201,6 @@ app.UseAuthorization();
 
 app.MapHub<TmsHub>("/hubs/tms").RequireCors("TmsClient");
 
-// ✅ Other middlewares
 app.UseRateLimiter();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -213,7 +211,6 @@ app.MapControllers();
 
 if (app.Environment.IsDevelopment())
 {
-    // ✅ Keep Swagger enabled
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
@@ -226,14 +223,12 @@ if (app.Environment.IsDevelopment())
     await DataSeeder.SeedAsync(context);
 }
 
-// ✅ Map OpenAPI spec
-app.MapOpenApi(); // serves /openapi/v1.json
+app.MapOpenApi(); 
 
-// ✅ Map Scalar UI
 app.MapScalarApiReference(options =>
 {
     options.Title = "My API";
-    options.OpenApiRoutePattern = "/openapi/v1.json"; // must match MapOpenApi
+    options.OpenApiRoutePattern = "/openapi/v1.json"; 
 });
 
 app.Run();
