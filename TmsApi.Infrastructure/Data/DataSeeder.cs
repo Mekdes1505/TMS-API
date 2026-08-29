@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-namespace Tms.Api.Persistence;
 using TmsApi.Domain.Entities;
+namespace TmsApi.Infrastructure.Persistence.Migrations;
 public static class DataSeeder
 {
 private static readonly (string Code, string Title, int MaxCapacity)
@@ -49,7 +49,8 @@ context.Courses.Add(new Course
 {
 Code = code,
 Title = title,
-MaxCapacity = maxCapacity
+MaxCapacity = maxCapacity,
+    InstructorId = "seed-user-id" 
 });
 
 }

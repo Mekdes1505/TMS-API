@@ -7,7 +7,7 @@ public class CourseDetailDto
     public string Title { get; set; } = string.Empty;
     public int MaxCapacity { get; set; }
     public int EnrollmentCount { get; set; }
-    public List<Tms.Api.Dtos.LinkDto> Links { get; set; } = new();
+public List<LinkDto> Links { get; set; } = new();
 }
 
 public class CourseListDto

@@ -1,15 +1,15 @@
-using TmsApi.Domain.Entities;
-namespace TmsApi.Application.Interfaces;
-using System.Threading;
 using Microsoft.EntityFrameworkCore;
-public interface ITmsDbContext
+using TmsApi.Domain.Entities;
+
+namespace TmsApi.Application.Interfaces
 {
-    public DbSet<Student> Students { get; }
-    public DbSet<Course> Courses { get; }
-    public DbSet<Enrollment> Enrollments { get; }
-    public DbSet<Certificate> certificates { get; }
+    public interface ITmsDbContext
+    {
+        DbSet<Student> Students { get; }
+        DbSet<Course> Courses { get; }
+        DbSet<Enrollment> Enrollments { get; }
+        DbSet<Certificate> Certificates { get; }
 
-
-    public Task<int> SaveChangesAsync(
-    CancellationToken cancellationToken = default);
+        Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+    }
 }

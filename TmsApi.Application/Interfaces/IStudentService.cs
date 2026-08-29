@@ -1,8 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
-using TmsApi.Application.Common;   // ✅ for PagedResponse<T>
-using TmsApi.Application.Dtos;    // ✅ for Student DTOs
-
+using TmsApi.Application.Common;  
+using TmsApi.Application.Dtos;    
 namespace TmsApi.Application.Interfaces
 {
     public interface IStudentService

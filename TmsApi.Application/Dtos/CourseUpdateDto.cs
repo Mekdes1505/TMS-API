@@ -1,4 +1,4 @@
-namespace Tms.Api.Dtos
+namespace TmsApi.Infrastructure.Dtos
 {
     public class CourseUpdateDto
     {

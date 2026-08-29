@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Tms.Api.Dtos;
-using TmsApi.Data;
-using TmsApi.Entities;
-namespace TmsApi.Services
+using TmsApi.Application.Dtos;
+using TmsApi.Application.Interfaces;
+using TmsApi.Domain.Entities;
+using TmsApi.Infrastructure.Persistence;
+
+namespace TmsApi.Infrastructure.Services
 {
     public class EnrollmentService : IEnrollmentService
     {
@@ -12,86 +14,64 @@ namespace TmsApi.Services
         {
             _context = context;
         }
-        public async Task<IEnumerable<EnrollmentResponseDto>> GetAllAsync(CancellationToken ct)
+
+        public async Task<IEnumerable<Enrollment>> GetAllAsync(CancellationToken ct)
         {
-            return await _context.Enrollments
-                .AsNoTracking()
-                .Select(e => new EnrollmentResponseDto
-                {
-                    Id = e.Id,
-                    CourseId = e.CourseId,
-                    StudentId = e.StudentId,
-                    EnrolledAt = e.EnrolledAt
-                })
-                .ToListAsync(ct);
-        }
-        public async Task<IEnumerable<EnrollmentResponseDto>> GetByCourseIdAsync(int courseId, CancellationToken ct)
-        {
-            return await _context.Enrollments
-                .AsNoTracking()
-                .Where(e => e.CourseId == courseId)
-                .Select(e => new EnrollmentResponseDto
-                {
-                    Id = e.Id,
-                    CourseId = e.CourseId,
-                    StudentId = e.StudentId,
-                    EnrolledAt = e.EnrolledAt
-                })
-                .ToListAsync(ct);
+            return await _context.Enrollments.Include(e => e.Course).Include(e => e.Student).ToListAsync(ct);
         }
 
-        // Create a new enrollment
-        public async Task<EnrollmentResponseDto?> CreateAsync(int courseId, int studentId, CancellationToken ct)
+        public async Task<bool> ExistsAsync(int studentId, string courseId, CancellationToken ct)
         {
-            var enrollment = new Enrollment
-            {
-                CourseId = courseId,
-                StudentId = studentId,
-            };
+            return await _context.Enrollments
+                .Include(e => e.Course)
+                .AnyAsync(e => e.StudentId == studentId && e.Course.Code == courseId, ct);
+        }
 
+        public async Task AddAsync(Enrollment enrollment, CancellationToken ct)
+        {
             _context.Enrollments.Add(enrollment);
             await _context.SaveChangesAsync(ct);
-
-            return new EnrollmentResponseDto
-            {
-                Id = enrollment.Id,
-                CourseId = enrollment.CourseId,
-                StudentId = enrollment.StudentId,
-                EnrolledAt = enrollment.EnrolledAt
-            };
         }
 
-        // ✅ Step 6: List enrollments for a course
-        public async Task<IEnumerable<EnrollmentResponseDto>> GetByCourseAsync(int courseId, CancellationToken ct)
+        public async Task<IEnumerable<Enrollment>> GetByStudentIdAsync(int studentId, CancellationToken ct)
         {
             return await _context.Enrollments
-                .AsNoTracking()
-                .Where(e => e.CourseId == courseId)
-                .Select(e => new EnrollmentResponseDto
+                .Include(e => e.Course)
+                .Where(e => e.StudentId == studentId)
+                .ToListAsync(ct);
+        }
+
+        public async Task<Enrollment?> GetByIdAsync(int enrollmentId, CancellationToken ct)
+        {
+            return await _context.Enrollments
+                .Include(e => e.Course)
+                .Include(e => e.Student)
+                .FirstOrDefaultAsync(e => e.Id == enrollmentId, ct);
+        }
+
+        public async Task<bool> SetStatusAsync(int enrollmentId, string status, CancellationToken ct)
+        {
+            var enrollment = await _context.Enrollments.FindAsync(new object[] { enrollmentId }, ct);
+            if (enrollment == null) return false;
+
+            enrollment.Status = status;
+            await _context.SaveChangesAsync(ct);
+            return true;
+        }
+
+        public async Task<List<EnrollmentDto>> GetAllEnrollmentsAsync(CancellationToken ct)
+        {
+            return await _context.Enrollments
+                .Include(e => e.Course)
+                .Include(e => e.Student)
+                .Select(e => new EnrollmentDto
                 {
                     Id = e.Id,
-                    CourseId = e.CourseId,
-                    StudentId = e.StudentId
+                    StudentName = e.Student.FullName,
+                    CourseTitle = e.Course.Title,
+                    Status = e.Status
                 })
                 .ToListAsync(ct);
-        
-        
         }
-    public async Task<EnrollmentResponseDto?> GetByIdAsync(int courseId, int enrollmentId, CancellationToken ct)
-    {
-        var enrollment = await _context.Enrollments
-            .FirstOrDefaultAsync(e => e.CourseId == courseId && e.Id == enrollmentId, ct);
-
-        if (enrollment == null) return null;
-
-        return new EnrollmentResponseDto
-        {
-            Id = enrollment.Id,
-            StudentId = enrollment.StudentId,
-            CourseId = enrollment.CourseId
-        };
-    }
-    
-    
     }
 }

@@ -1,7 +1,7 @@
-namespace Tms.Api.Dtos;
+namespace TmsApi.Infrastructure.Dtos;
 public record CourseResponseDto(
 int Id,
 string Code,
-string Title,
+string title,
 int MaxCapacity,
 int EnrollmentCount);

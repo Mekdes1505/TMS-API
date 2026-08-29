@@ -4,8 +4,8 @@ namespace TmsApi.Infrastructure.Entities
     {
         public int Id { get; set; }
         public int StudentId { get; set; }
-        public int CourseId { get; set; }
-        public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
+    public string CourseCode { get; set; } = string.Empty;
+            public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
 
         public required Student Student { get; set; }
         public required Course Course { get; set; }

@@ -6,7 +6,7 @@ namespace TmsApi.Application.Interfaces
     public interface ICourseService
     {
         // Handler logic
-        Task<Course?> GetByCodeAsync(string courseCode, CancellationToken ct);
+        Task<Course?> GetByCodeAsync(string courseId, CancellationToken ct);
 
         // DTO-based methods for controllers
         Task<IEnumerable<CourseListDto>> GetAllCoursesAsync(CancellationToken ct);

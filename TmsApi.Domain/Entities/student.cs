@@ -12,6 +12,6 @@ public class Student
     public int Version { get; set; }   
     public bool IsDeleted { get; set; }
     public bool IsActive { get; set; }
-
+    public DateTime LastUpdated { get; set; }
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
 }

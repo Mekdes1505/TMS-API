@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using TmsApi.Application.Dtos;
 using TmsApi.Application.Interfaces;
@@ -9,6 +11,8 @@ namespace TmsApi.Infrastructure.Services
     public class CourseService : ICourseService
     {
         private readonly TmsDbContext _context;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+        private object? userId;
 
         public CourseService(TmsDbContext context)
         {
@@ -16,11 +20,11 @@ namespace TmsApi.Infrastructure.Services
         }
 
         
-        public async Task<Course?> GetByCodeAsync(string courseCode, CancellationToken ct)
+        public async Task<Course?> GetByCodeAsync(string courseId, CancellationToken ct)
         {
             return await _context.Courses
                 .Include(c => c.Enrollments)
-                .FirstOrDefaultAsync(c => c.Code == courseCode, ct);
+                .FirstOrDefaultAsync(c => c.Code == courseId, ct);
         }
 
       
@@ -44,7 +48,7 @@ namespace TmsApi.Infrastructure.Services
             var course = await _context.Courses
                 .Include(c => c.Enrollments)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-
+        var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (course == null) return null;
 
             return new CourseDetailDto
@@ -63,7 +67,8 @@ namespace TmsApi.Infrastructure.Services
             {
                 Code = dto.Code,
                 Title = dto.Title,
-                MaxCapacity = dto.MaxCapacity
+                MaxCapacity = dto.MaxCapacity,
+        InstructorId = (string)(userId ?? throw new InvalidOperationException("No user id found"))
             };
 
             _context.Courses.Add(course);

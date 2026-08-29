@@ -1,8 +1,11 @@
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using TmsApi.Application.Enrollments.Commands;
 using TmsApi.Application.Enrollments.Queries;
+using TmsApi.Api.Hubs;
+using TmsApi.Application.Enrollments.Persistence;
 
 namespace TmsApi.Api.Controllers
 {
@@ -13,26 +16,48 @@ namespace TmsApi.Api.Controllers
     public class EnrollmentsController : ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly IHubContext<TmsHub, ITmsHubClient> _hubContext;
 
-        public EnrollmentsController(IMediator mediator)
+        public EnrollmentsController(IMediator mediator, IHubContext<TmsHub, ITmsHubClient> hubContext)
         {
             _mediator = mediator;
+            _hubContext = hubContext;
         }
 
+        // ✅ Main enrollment endpoint with duplicate check
         [HttpPost]
-        public async Task<IActionResult> Enroll(
-            EnrollStudentCommand command,
-            CancellationToken ct)
+        public async Task<IActionResult> Enroll([FromBody] EnrollStudentCommand command, CancellationToken ct)
         {
+            // Check if student already enrolled in this course
+            var alreadyEnrolled = await _mediator.Send(
+                new CheckEnrollmentExistsQuery(command.StudentId, command.CourseId), ct);
+
+            if (alreadyEnrolled)
+            {
+                return Conflict(new
+                {
+                    code = "already_enrolled",
+                    message = "Student is already enrolled in this course."
+                });
+            }
+
             var result = await _mediator.Send(command, ct);
 
-            return result.Match<IActionResult>(
-                onSuccess: created => CreatedAtAction(
-                    nameof(GetSchedule),
-                    new { studentId = created.StudentId },
-                    created
-                ),
-                onFailure: error =>
+            return await result.Match<Task<IActionResult>>(
+                async created =>
+                {
+                    created.Status = "Pending";
+
+                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(
+                        created.Id?.ToString() ?? string.Empty, "Pending");
+
+                    return CreatedAtAction(
+                        nameof(GetSchedule),
+                        new { studentId = created.StudentId },
+                        created
+                    );
+                },
+                error =>
                 {
                     var status = error.Code switch
                     {
@@ -41,24 +66,29 @@ namespace TmsApi.Api.Controllers
                         _ => StatusCodes.Status400BadRequest
                     };
 
-                    return Problem(
-                        statusCode: status,
-                        title: "Enrollment rejected",
-                        detail: error.Message,
-                        type: $"https://tms.local/errors/{error.Code}"
+                    return Task.FromResult<IActionResult>(
+                        Problem(
+                            statusCode: status,
+                            title: "Enrollment rejected",
+                            detail: error.Message,
+                            type: $"https://tms.local/errors/{error.Code}"
+                        )
                     );
                 }
             );
         }
 
-        [HttpGet("{studentId}/schedule")]
-        public async Task<IActionResult> GetSchedule(
-            int studentId,
-            CancellationToken ct)
+        [HttpPost("single")]
+        public async Task<IActionResult> EnrollSingle([FromBody] EnrollStudentCommand command, CancellationToken ct)
         {
-            var schedule = await _mediator.Send(
-                new GetStudentScheduleQuery(studentId), ct);
+            var result = await _mediator.Send(command, ct);
+            return Ok(result);
+        }
 
+        [HttpGet("{studentId}/schedule")]
+        public async Task<IActionResult> GetSchedule(int studentId, CancellationToken ct)
+        {
+            var schedule = await _mediator.Send(new GetStudentScheduleQuery(studentId), ct);
             return Ok(schedule);
         }
 
@@ -74,30 +104,41 @@ namespace TmsApi.Api.Controllers
         {
             var result = await _mediator.Send(new ApproveEnrollmentCommand(id), ct);
 
-            return result.Match<IActionResult>(
-                onSuccess: _ => Ok(new { message = "Enrollment approved" }),
-                onFailure: error => Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Approval failed",
-                    detail: error.Message,
-                    type: $"https://tms.local/errors/{error.Code}"
+            return await result.Match<Task<IActionResult>>(
+                async updated =>
+                {
+                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(id.ToString(), "Approved");
+                    return Ok(updated);
+                },
+                error => Task.FromResult<IActionResult>(
+                    Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Approval failed",
+                        detail: error.Message,
+                        type: $"https://tms.local/errors/{error.Code}"
+                    )
                 )
             );
         }
-        
 
         [HttpPost("{id}/reject")]
         public async Task<IActionResult> Reject(int id, CancellationToken ct)
         {
             var result = await _mediator.Send(new RejectEnrollmentCommand(id), ct);
 
-            return result.Match<IActionResult>(
-                onSuccess: _ => Ok(new { message = "Enrollment rejected" }),
-                onFailure: error => Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Rejection failed",
-                    detail: error.Message,
-                    type: $"https://tms.local/errors/{error.Code}"
+            return await result.Match<Task<IActionResult>>(
+                async updated =>
+                {
+                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(id.ToString(), "Rejected");
+                    return Ok(updated);
+                },
+                error => Task.FromResult<IActionResult>(
+                    Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Rejection failed",
+                        detail: error.Message,
+                        type: $"https://tms.local/errors/{error.Code}"
+                    )
                 )
             );
         }

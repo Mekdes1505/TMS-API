@@ -3,6 +3,7 @@ using TmsApi.Application.Dtos;
 using TmsApi.Application.Interfaces;
 using TmsApi.Domain.Entities;
 using TmsApi.Application.Common;
+using TmsApi.Infrastructure.Persistence;
 
 namespace TmsApi.Application.Services
 {

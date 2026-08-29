@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Tms.Api.Dtos;
-using TmsApi.Data;
-using TmsApi.Entities;
-namespace TmsApi.Services
+using TmsApi.Application.Dtos;
+using TmsApi.Application.Interfaces;
+using TmsApi.Domain.Entities;
+using TmsApi.Infrastructure.Persistence;
+
+namespace TmsApi.Infrastructure.Services
 {
     public class CourseService : ICourseService
     {
@@ -13,12 +15,28 @@ namespace TmsApi.Services
             _context = context;
         }
 
-        public async Task<CourseDetailDto?> GetByIdAsync(int id, CancellationToken ct)
+        public async Task<Course?> GetByCodeAsync(string courseId, CancellationToken ct)
         {
-            var course = await _context.Courses
-                .Include(c => c.Enrollments)
-                .FirstOrDefaultAsync(c => c.Id == id, ct);
+            return await _context.Courses.FirstOrDefaultAsync(c => c.Code == courseId, ct);
+        }
 
+        public async Task<IEnumerable<CourseListDto>> GetAllCoursesAsync(CancellationToken ct)
+        {
+            return await _context.Courses
+                .Select(c => new CourseListDto
+                {
+                    Id = c.Id,
+                    Code = c.Code,
+                    Title = c.Title,
+                    MaxCapacity = c.MaxCapacity,
+                    EnrollmentCount = c.Enrollments.Count
+                })
+                .ToListAsync(ct);
+        }
+
+        public async Task<CourseDetailDto?> GetCourseByIdAsync(int id, CancellationToken ct)
+        {
+            var course = await _context.Courses.Include(c => c.Enrollments).FirstOrDefaultAsync(c => c.Id == id, ct);
             if (course == null) return null;
 
             return new CourseDetailDto
@@ -31,40 +49,7 @@ namespace TmsApi.Services
             };
         }
 
-        public async Task<PagedResponse<CourseListDto>> GetAllAsync(
-            int page, int pageSize, string? search, string? orderBy, bool descending, CancellationToken ct)
-        {
-            var query = _context.Courses.AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(c => EF.Functions.ILike(c.Title, $"%{search}%"));
-
-            var totalCount = await query.CountAsync(ct);
-
-            query = orderBy?.ToLower() switch
-            {
-                "code" => descending ? query.OrderByDescending(c => c.Code) : query.OrderBy(c => c.Code),
-                "title" => descending ? query.OrderByDescending(c => c.Title) : query.OrderBy(c => c.Title),
-                _ => query.OrderBy(c => c.Id)
-            };
-
-            var items = await query
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(c => new CourseListDto
-                {
-                    Id = c.Id,
-                    Code = c.Code,
-                    Title = c.Title,
-                    MaxCapacity = c.MaxCapacity,
-                    EnrollmentCount = c.Enrollments.Count
-                })
-                .ToListAsync(ct);
-
-            return new PagedResponse<CourseListDto>(items, totalCount, page, pageSize);
-        }
-
-        public async Task<CourseDetailDto> CreateAsync(CourseCreateDto dto, CancellationToken ct)
+        public async Task<CourseDetailDto> AddCourseAsync(CourseCreateDto dto, CancellationToken ct)
         {
             var course = new Course
             {
@@ -86,7 +71,7 @@ namespace TmsApi.Services
             };
         }
 
-        public async Task<bool> UpdateAsync(int id, CourseUpdateDto dto, CancellationToken ct)
+        public async Task<bool> UpdateCourseAsync(int id, CourseUpdateDto dto, CancellationToken ct)
         {
             var course = await _context.Courses.FindAsync(new object[] { id }, ct);
             if (course == null) return false;
@@ -98,7 +83,7 @@ namespace TmsApi.Services
             return true;
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken ct)
+        public async Task<bool> DeleteCourseAsync(int id, CancellationToken ct)
         {
             var course = await _context.Courses.FindAsync(new object[] { id }, ct);
             if (course == null) return false;
@@ -106,11 +91,6 @@ namespace TmsApi.Services
             _context.Courses.Remove(course);
             await _context.SaveChangesAsync(ct);
             return true;
-        }
-
-        public async Task<bool> CodeExistsAsync(string code, CancellationToken ct)
-        {
-            return await _context.Courses.AnyAsync(c => c.Code == code, ct);
         }
     }
 }
