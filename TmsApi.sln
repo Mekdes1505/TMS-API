@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TmsApi.Domain", "TmsApi.Dom
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TmsApi.Infrastructure", "TmsApi.Infrastructure\TmsApi.Infrastructure.csproj", "{A92E6D96-3512-4573-8BD3-28E36DEC5D6B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TmsApi.Tests", "TmsApi.Tests\TmsApi.Tests.csproj", "{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{A92E6D96-3512-4573-8BD3-28E36DEC5D6B}.Release|x64.Build.0 = Release|Any CPU
 		{A92E6D96-3512-4573-8BD3-28E36DEC5D6B}.Release|x86.ActiveCfg = Release|Any CPU
 		{A92E6D96-3512-4573-8BD3-28E36DEC5D6B}.Release|x86.Build.0 = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|x64.Build.0 = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Debug|x86.Build.0 = Debug|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|x64.ActiveCfg = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|x64.Build.0 = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|x86.ActiveCfg = Release|Any CPU
+		{3A62C6F5-BA74-4E13-8BEB-5C6F7B310F0A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

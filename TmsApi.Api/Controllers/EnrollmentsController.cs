@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.SignalR;
 using TmsApi.Application.Enrollments.Commands;
 using TmsApi.Application.Enrollments.Queries;
 using TmsApi.Api.Hubs;
+using TmsApi.Application.Dtos;
+using Microsoft.EntityFrameworkCore;
+using TmsApi.Infrastructure.Persistence;
 using TmsApi.Application.Enrollments.Persistence;
 
 namespace TmsApi.Api.Controllers
@@ -16,21 +19,25 @@ namespace TmsApi.Api.Controllers
     public class EnrollmentsController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly IHubContext<TmsHub, ITmsHubClient> _hubContext;
+        private readonly IHubContext<TmsHub> _hubContext;
+        private readonly TmsDbContext _context;
 
-        public EnrollmentsController(IMediator mediator, IHubContext<TmsHub, ITmsHubClient> hubContext)
+        public EnrollmentsController(
+            IMediator mediator,
+            IHubContext<TmsHub> hubContext,
+            TmsDbContext context)
         {
             _mediator = mediator;
             _hubContext = hubContext;
+            _context = context;
         }
 
-        // ✅ Main enrollment endpoint with duplicate check
+        // ✅ Enroll endpoint with duplicate check
         [HttpPost]
         public async Task<IActionResult> Enroll([FromBody] EnrollStudentCommand command, CancellationToken ct)
         {
-            // Check if student already enrolled in this course
             var alreadyEnrolled = await _mediator.Send(
-                new CheckEnrollmentExistsQuery(command.StudentId, command.CourseId), ct);
+                new CheckEnrollmentExistsQuery(command.StudentId, command.CourseCode), ct);
 
             if (alreadyEnrolled)
             {
@@ -48,8 +55,31 @@ namespace TmsApi.Api.Controllers
                 {
                     created.Status = "Pending";
 
-                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(
-                        created.Id?.ToString() ?? string.Empty, "Pending");
+                    // Reload with Student + Course
+                    var enrollment = await _context.Enrollments
+                        .Include(e => e.Student)
+                        .Include(e => e.Course)
+                        .FirstOrDefaultAsync(e => e.Id.ToString() == created.Id, ct);
+
+                    if (enrollment != null)
+                    {
+                        var dto = new EnrollmentDto(
+                            enrollment.Id,
+                            enrollment.StudentId,
+                            enrollment.CourseId,
+                            enrollment.Student.Name,
+                            enrollment.Course.Title,
+                            enrollment.EnrolledAt,
+                            enrollment.Status
+                        )
+                        {
+                            StudentName = enrollment.Student.Name,
+                            CourseName = enrollment.Course.Title,
+                            CourseCode = enrollment.Course.Code
+                        };
+
+                        await _hubContext.Clients.All.SendAsync("ReceiveEnrollmentUpdated", dto);
+                    }
 
                     return CreatedAtAction(
                         nameof(GetSchedule),
@@ -99,6 +129,32 @@ namespace TmsApi.Api.Controllers
             return Ok(enrollments);
         }
 
+        // ✅ EF Core query to return StudentName, CourseCode, CourseName
+        [HttpGet("api/v2/enrollments")]
+        public async Task<ActionResult<IEnumerable<EnrollmentDto>>> GetEnrollments(CancellationToken ct)
+        {
+            var enrollments = await _context.Enrollments
+                .Include(e => e.Student)
+                .Include(e => e.Course)
+                .Select(e => new EnrollmentDto(
+                    e.Id,
+                    e.StudentId,
+                    e.CourseId,
+                    e.Student.Name,
+                    e.Course.Title,
+                    e.EnrolledAt,
+                    e.Status
+                )
+                {
+                    StudentName = e.Student.Name,
+                    CourseName = e.Course.Title,
+                    CourseCode = e.Course.Code
+                })
+                .ToListAsync(ct);
+
+            return Ok(enrollments);
+        }
+
         [HttpPost("{id}/approve")]
         public async Task<IActionResult> Approve(int id, CancellationToken ct)
         {
@@ -107,7 +163,31 @@ namespace TmsApi.Api.Controllers
             return await result.Match<Task<IActionResult>>(
                 async updated =>
                 {
-                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(id.ToString(), "Approved");
+                    var enrollment = await _context.Enrollments
+                        .Include(e => e.Student)
+                        .Include(e => e.Course)
+                        .FirstOrDefaultAsync(e => e.Id == id, ct);
+
+                    if (enrollment != null)
+                    {
+                        var dto = new EnrollmentDto(
+                            enrollment.Id,
+                            enrollment.StudentId,
+                            enrollment.CourseId,
+                            enrollment.Student.Name,
+                            enrollment.Course.Title,
+                            enrollment.EnrolledAt,
+                            enrollment.Status
+                        )
+                        {
+                            StudentName = enrollment.Student.Name,
+                            CourseName = enrollment.Course.Title,
+                            CourseCode = enrollment.Course.Code
+                        };
+
+                        await _hubContext.Clients.All.SendAsync("ReceiveEnrollmentUpdated", dto);
+                    }
+
                     return Ok(updated);
                 },
                 error => Task.FromResult<IActionResult>(
@@ -129,7 +209,31 @@ namespace TmsApi.Api.Controllers
             return await result.Match<Task<IActionResult>>(
                 async updated =>
                 {
-                    await _hubContext.Clients.All.ReceiveEnrollmentStatusUpdated(id.ToString(), "Rejected");
+                    var enrollment = await _context.Enrollments
+                        .Include(e => e.Student)
+                        .Include(e => e.Course)
+                        .FirstOrDefaultAsync(e => e.Id == id, ct);
+
+                    if (enrollment != null)
+                    {
+                        var dto = new EnrollmentDto(
+                            enrollment.Id,
+                            enrollment.StudentId,
+                            enrollment.CourseId,
+                            enrollment.Student.Name,
+                            enrollment.Course.Title,
+                            enrollment.EnrolledAt,
+                            enrollment.Status
+                        )
+                        {
+                            StudentName = enrollment.Student.Name,
+                            CourseName = enrollment.Course.Title,
+                            CourseCode = enrollment.Course.Code
+                        };
+
+                        await _hubContext.Clients.All.SendAsync("ReceiveEnrollmentUpdated", dto);
+                    }
+
                     return Ok(updated);
                 },
                 error => Task.FromResult<IActionResult>(

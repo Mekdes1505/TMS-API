@@ -223,12 +223,15 @@ if (app.Environment.IsDevelopment())
     await DataSeeder.SeedAsync(context);
 }
 
+// ✅ Map OpenAPI specdotnet 
 app.MapOpenApi(); 
 
+// ✅ Map Scalar UI
 app.MapScalarApiReference(options =>
 {
     options.Title = "My API";
-    options.OpenApiRoutePattern = "/openapi/v1.json"; 
+    options.OpenApiRoutePattern = "/openapi/v1.json"; // must match MapOpenApi
 });
 
 app.Run();
+public partial class Program { }

@@ -107,7 +107,6 @@ namespace TmsApi.Api.Controllers.V1
                 var courseEntity = await _context.Courses.FindAsync(id);
                 if (courseEntity == null) return NotFound();
 
-                // 🔒 enforce policy
                 var authResult = await _authorizationService.AuthorizeAsync(User, courseEntity, "CanEditCourse");
                 if (!authResult.Succeeded) return Forbid();
 

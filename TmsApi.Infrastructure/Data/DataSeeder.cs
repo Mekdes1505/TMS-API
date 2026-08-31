@@ -19,15 +19,11 @@ private static readonly (string Code, string Title, int MaxCapacity)
 ("CSE-305", "Testing and Quality Assurance", 22),
 ("CSE-306", "Security and Authentication", 20),
 ("DAT-101", "Database Design Foundations", 30),
-("DAT-201", "Advanced SQL and Indexing",
-26),
-("DAT-202", "Data Modelling for the Web",
-26),
+("DAT-201", "Advanced SQL and Indexing",26),
+("DAT-202", "Data Modelling for the Web",26),
 ("ARC-101", "Software Architecture Patterns", 22),
-("ARC-201", "Cloud-Native Architecture",
-22),
-("DEV-101", "DevOps Foundations",
-24),
+("ARC-201", "Cloud-Native Architecture",22),
+("DEV-101", "DevOps Foundations",24),
 ("DEV-201", "Continuous Delivery Pipelines", 22),
 ("MOB-101", "Mobile App Foundations",24),
 ("MOB-201", "Cross-Platform Mobile", 22),
@@ -38,20 +34,27 @@ private static readonly (string Code, string Title, int MaxCapacity)
 ];
 public static async Task SeedAsync(TmsDbContext context, CancellationToken ct = default)
 {
-await context.Database.MigrateAsync(ct);
-if (await context.Courses.AnyAsync(ct))
-{
-return;
-}
-foreach (var (code, title, maxCapacity) in Courses)
-{
-context.Courses.Add(new Course
-{
-Code = code,
-Title = title,
-MaxCapacity = maxCapacity,
-    InstructorId = "seed-user-id" 
-});
+    if (context.Database.IsRelational())
+    {
+        await context.Database.MigrateAsync(ct);
+    }
 
+    if (await context.Courses.AnyAsync(ct))
+    {
+        return;
+    }
+
+    foreach (var (code, title, maxCapacity) in Courses)
+    {
+        context.Courses.Add(new Course
+        {
+            Code = code,
+            Title = title,
+            MaxCapacity = maxCapacity,
+            InstructorId = "seed-user-id"
+        });
+    }
+
+    await context.SaveChangesAsync(ct);
 }
-await context.SaveChangesAsync(ct);}}
+}
