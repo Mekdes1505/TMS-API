@@ -342,7 +342,7 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
                     b.ToTable("Students", (string)null);
                 });
 
-            modelBuilder.Entity("TmsApi.Infrastructure.Identity.TmsUser", b =>
+            modelBuilder.Entity("TmsUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
@@ -354,9 +354,6 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
-                    b.Property<string>("Department")
-                        .HasColumnType("text");
-
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -365,6 +362,10 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("IdNumber")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -428,7 +429,7 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("TmsApi.Infrastructure.Identity.TmsUser", null)
+                    b.HasOne("TmsUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -437,7 +438,7 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("TmsApi.Infrastructure.Identity.TmsUser", null)
+                    b.HasOne("TmsUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -452,7 +453,7 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("TmsApi.Infrastructure.Identity.TmsUser", null)
+                    b.HasOne("TmsUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -461,7 +462,7 @@ namespace TmsApi.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("TmsApi.Infrastructure.Identity.TmsUser", null)
+                    b.HasOne("TmsUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)

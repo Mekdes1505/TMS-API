@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TmsApi.Domain.Entities;
 
-using TmsApi.Infrastructure.Identity;
-
 public class TmsDbContext : IdentityDbContext<TmsUser>
 {
 public TmsDbContext(DbContextOptions<TmsDbContext> options) :

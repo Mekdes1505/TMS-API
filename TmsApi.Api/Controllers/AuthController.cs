@@ -1,162 +1,91 @@
-using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
-using TmsApi.Infrastructure.Identity;
-using TmsApi.Infrastructure; // for TmsDbContext
-using TmsApi.Application.Services; // for TokenService
-using TmsApi.Domain.Entities;
-using TmsApi.Infrastructure.Services;
-using TmsApi.Infrastructure.Persistence;
+using TmsApi.Application.Dtos;
+using TmsApi.Application.Interfaces;
 
 namespace TmsApi.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/v2/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly UserManager<TmsUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
-    private readonly TmsDbContext _context;
-    private readonly TokenService _tokenService;
+    private readonly IAuthService _authService;
 
-    public AuthController(
-        UserManager<TmsUser> userManager,
-        RoleManager<IdentityRole> roleManager,
-        TmsDbContext context,
-        TokenService tokenService)
+    public AuthController(IAuthService authService)
     {
-        _userManager = userManager;
-        _roleManager = roleManager;
-        _context = context;
-        _tokenService = tokenService;
+        _authService = authService;
+    }
+
+    // ---------------- GET AUTH STATUS ----------------
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> GetAuth()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) 
+            return Unauthorized(new { message = "Invalid token or session expired." });
+
+        var response = await _authService.GetAuthStatusAsync(userId);
+        if (response == null) 
+            return NotFound(new { message = "User identity not found." });
+
+        return Ok(response);
     }
 
     // ---------------- REGISTER ----------------
-    public record RegisterRequest(string Email, string Password, string FirstName, string LastName, string Role);
-
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        var existingUser = await _userManager.FindByEmailAsync(request.Email);
-        if (existingUser != null)
-            return Ok(new { message = "Registration request received." });
+        var response = await _authService.RegisterAsync(request);
+        if (response == null)
+            return BadRequest(new { message = "User registration failed. User may already exist." });
 
-        var user = new TmsUser
+        if (!string.IsNullOrEmpty(response.AccessToken))
         {
-            UserName = request.Email,
-            Email = request.Email,
-            FirstName = request.FirstName,
-            LastName = request.LastName
-        };
+            SetAuthCookie(response.AccessToken);
+        }
 
-        var result = await _userManager.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
-            return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
-
-        if (!await _roleManager.RoleExistsAsync(request.Role))
-            await _roleManager.CreateAsync(new IdentityRole(request.Role));
-
-        await _userManager.AddToRoleAsync(user, request.Role);
-
-        return Ok(new { message = "Registration successful." });
+        return Ok(response);
     }
 
     // ---------------- LOGIN ----------------
-    public record LoginRequest(string Email, string Password);
-
     [EnableRateLimiting("AuthLimiter")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        var user = await _userManager.FindByEmailAsync(request.Email);
-        if (user == null) return Unauthorized(new { detail = "Invalid credentials." });
+        var response = await _authService.LoginAsync(request);
+        if (response == null)
+            return Unauthorized(new { detail = "Invalid credentials or account locked." });
 
-        if (await _userManager.IsLockedOutAsync(user))
-            return StatusCode(423, new { detail = "Account locked due to multiple failed login attempts." });
+        SetAuthCookie(response.AccessToken);
 
-        var validPassword = await _userManager.CheckPasswordAsync(user, request.Password);
-        if (!validPassword)
-        {
-            await _userManager.AccessFailedAsync(user);
-            return Unauthorized(new { detail = "Invalid credentials." });
-        }
-
-        await _userManager.ResetAccessFailedCountAsync(user);
-
-        var roles = await _userManager.GetRolesAsync(user);
-        var accessToken = _tokenService.GenerateJwt(user, roles);
-
-        // ✅ Issue HttpOnly cookie for the access token
-        Response.Cookies.Append("tms_auth", accessToken, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true, // only over HTTPS in production
-            SameSite = SameSiteMode.Strict,
-            Expires = DateTime.UtcNow.AddMinutes(15)
-        });
-
-        // Issue initial Refresh Token
-        var refreshToken = new RefreshToken
-        {
-            Token = Guid.NewGuid().ToString("N"),
-            UserId = user.Id,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsUsed = false,
-            IsRevoked = false
-        };
-
-        _context.RefreshTokens.Add(refreshToken);
-        await _context.SaveChangesAsync();
-
-        return Ok(new { accessToken, refreshToken = refreshToken.Token });
+        return Ok(response);
     }
 
-    public record RefreshRequest(string RefreshToken);
-
+    // ---------------- REFRESH ----------------
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
     {
-        var storedToken = await _context.RefreshTokens.FirstOrDefaultAsync(rt => rt.Token == request.RefreshToken);
-        if (storedToken == null) return Unauthorized(new { detail = "Invalid refresh token." });
+        var response = await _authService.RefreshTokenAsync(request);
+        if (response == null)
+            return Unauthorized(new { detail = "Invalid or expired refresh token." });
 
-        if (storedToken.IsUsed)
-        {
-            var userTokens = await _context.RefreshTokens.Where(rt => rt.UserId == storedToken.UserId).ToListAsync();
-            foreach (var t in userTokens) t.IsRevoked = true;
-            await _context.SaveChangesAsync();
-            return Unauthorized(new { detail = "Token theft detected. All user sessions revoked." });
-        }
+        SetAuthCookie(response.AccessToken);
 
-        if (storedToken.IsRevoked || storedToken.ExpiresAt < DateTime.UtcNow)
-            return Unauthorized(new { detail = "Refresh token expired or revoked." });
+        return Ok(response);
+    }
 
-        storedToken.IsUsed = true;
-
-        var newRefreshToken = new RefreshToken
-        {
-            Token = Guid.NewGuid().ToString("N"),
-            UserId = storedToken.UserId,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IsUsed = false,
-            IsRevoked = false
-        };
-
-        _context.RefreshTokens.Add(newRefreshToken);
-        await _context.SaveChangesAsync();
-
-        var user = await _userManager.FindByIdAsync(storedToken.UserId);
-        var roles = await _userManager.GetRolesAsync(user!);
-        var newAccessToken = _tokenService.GenerateJwt(user!, roles);
-
-        Response.Cookies.Append("tms_auth", newAccessToken, new CookieOptions
+    // Helper method to keep Cookie configuration DRY
+    private void SetAuthCookie(string token)
+    {
+        Response.Cookies.Append("tms_auth", token, new CookieOptions
         {
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Strict,
             Expires = DateTime.UtcNow.AddMinutes(15)
         });
-
-        return Ok(new { accessToken = newAccessToken, refreshToken = newRefreshToken.Token });
     }
 }

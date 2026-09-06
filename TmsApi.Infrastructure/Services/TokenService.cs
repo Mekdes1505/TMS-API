@@ -3,38 +3,46 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
-using TmsApi.Infrastructure.Identity;
 
-namespace TmsApi.Infrastructure.Services;
+namespace TmsApi.Application.Services;
+
 public class TokenService
 {
-private readonly IConfiguration _config;
-public TokenService(IConfiguration config)
-{
-_config = config;
+    private readonly IConfiguration _configuration;
+
+    public TokenService(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public string GenerateJwt(TmsUser user, IList<string> roles)
+    {
+        var role = roles.FirstOrDefault() ?? "Student";
+
+        var claims = new List<Claim>
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.UniqueName, user.UserName ?? ""),
+            new Claim(ClaimTypes.Name, user.UserName ?? ""),
+            new Claim("email", user.Email ?? ""),
+            new Claim(ClaimTypes.Role, role),
+            new Claim("role", role)
+        };
+
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!)
+        );
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _configuration["Jwt:Issuer"],
+            audience: _configuration["Jwt:Audience"],
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(15),
+            signingCredentials: creds
+        );
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
 }
-public string GenerateJwt(TmsUser user, IList<string> roles)
-{
-var claims = new List<Claim>
-{
-new Claim(ClaimTypes.NameIdentifier, user.Id),
-new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
-new Claim("FirstName", user.FirstName)
-};
-foreach (var role in roles)
-{
-claims.Add(new Claim(ClaimTypes.Role, role));
-}
-var key = new
-SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-var creds = new SigningCredentials(key,
-SecurityAlgorithms.HmacSha256);
-var token = new JwtSecurityToken(
-issuer: _config["Jwt:Issuer"],
-audience: _config["Jwt:Audience"],
-claims: claims,
-expires:
-DateTime.UtcNow.AddMinutes(int.Parse(_config["Jwt:ExpiryMinutes"]!)),
-signingCredentials: creds
-);
-return new JwtSecurityTokenHandler().WriteToken(token);}}
